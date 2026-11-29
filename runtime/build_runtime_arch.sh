@@ -158,6 +158,8 @@ cp "$dir/scandir.py" "$dir"/build/lib.*/_scandir.so "$OVERLAY/"
 
 step "4Suite-XML $FOURSUITE_VERSION"
 dir="$(unpack "$(basename "$FOURSUITE_URL")")"
+# Make the Python modules the same as HMRC's 4Suite (see the patch header).
+for patch in "$HERE"/patches/4suite/*.patch; do (cd "$dir" && patch -p1 -s < "$patch"); done
 # 4Suite's own installer fails on the setuptools metadata, so build without site and copy.
 # The build of one installer helper program fails; it is not needed, so check the modules instead.
 (cd "$dir" && "$PY" -S setup.py build) > "$LOGS/4suite.log" 2>&1 || true

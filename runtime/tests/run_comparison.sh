@@ -41,7 +41,7 @@ trap stop_servers EXIT
 ARCH_PREFIX=()
 if [ -n "${RUNTIME_ARCH:-}" ]; then ARCH_PREFIX=(arch "-$RUNTIME_ARCH"); fi
 native_rti() {
-  HOME="$NATIVE_HOME" BPT_RTI_APP="$RTI_APP" "${ARCH_PREFIX[@]}" "$RUNTIME/python/bin/python2.7" -S -E -B -u "$RUNTIME/bpt_native_boot.py" "$@"
+  HOME="$NATIVE_HOME" BPT_RTI_APP="$RTI_APP" ${ARCH_PREFIX[@]+"${ARCH_PREFIX[@]}"} "$RUNTIME/python/bin/python2.7" -S -E -B -u "$RUNTIME/bpt_native_boot.py" "$@"
 }
 hmrc_rti() {
   (cd "$RTI_APP/Contents/MacOS" && HOME="$HMRC_HOME" PYTHONUNBUFFERED=1 ./rti "$@")
@@ -73,6 +73,8 @@ check "startdb exit codes (native $n, HMRC $h)" test "$n" = 0 -a "$h" = 0
 sqlite3 "$NATIVE_HOME/HMRC/payetools-rti/sqlite3.db" .dump > "$OUT/native.sql"
 sqlite3 "$HMRC_HOME/HMRC/payetools-rti/sqlite3.db" .dump > "$OUT/hmrc.sql"
 check "blank database content" cmp -s "$OUT/native.sql" "$OUT/hmrc.sql"
+check "Python modules of the native packages are HMRC's" ${ARCH_PREFIX[@]+"${ARCH_PREFIX[@]}"} "$RUNTIME/python/bin/python2.7" -S -E -B \
+  "$HERE/compare_modules.py" "$RUNTIME/python/lib/python2.7/bpt-native" "$RTI_APP/Contents/Resources/lib/python2.7"
 
 NATIVE_PORT="$(free_port)"
 HMRC_PORT="$(free_port)"
@@ -97,6 +99,12 @@ echo "execfile('$HERE/irmark_probe.py')" | hmrc_rti shell 2>&1 | grep -E '^(>>> 
 check "IRmark output" cmp -s "$OUT/native-irmark.txt" "$OUT/hmrc-irmark.txt"
 count="$(awk '/^IRMARK_COUNT/ {print $2}' "$OUT/native-irmark.txt")"
 check "IRmarks made (${count:-0} of 48; EYU is not accepted by HMRC any more)" test "${count:-0}" -ge 36
+
+echo "execfile('$HERE/validation_probe.py')" | native_rti shell 2>&1 | grep -E '^(>>> )?VALIDATION' | sed 's/^>>> //' > "$OUT/native-validation.txt"
+echo "execfile('$HERE/validation_probe.py')" | hmrc_rti shell 2>&1 | grep -E '^(>>> )?VALIDATION' | sed 's/^>>> //' > "$OUT/hmrc-validation.txt"
+check "submission validation output" cmp -s "$OUT/native-validation.txt" "$OUT/hmrc-validation.txt"
+count="$(awk '/^VALIDATION_COMPLETED/ {print $2}' "$OUT/native-validation.txt")"
+check "submission validations completed (${count:-0} of 99)" test "${count:-0}" = 99
 
 stop_servers
 n=0; native_rti autobackup > "$OUT/native-autobackup.log" 2>&1 || n=$?

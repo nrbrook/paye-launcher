@@ -12,6 +12,7 @@ sources in `sources.sh`. See [../docs/how-it-works.md](../docs/how-it-works.md).
 | `ft__config__.py` | The configuration file that the 4Suite installer normally makes |
 | `patches/0001…0007-*.patch` | Apple Silicon patches for Python 2.7, from [pyenv](https://github.com/pyenv/pyenv) (MIT, see `patches/LICENSE.pyenv`); 0002 (Tk) is left out |
 | `patches/patch_setup_openssl3.py` | Lets Python 2.7's `setup.py` read the OpenSSL 3 version |
+| `patches/4suite/*.patch` | Makes the 4Suite-XML Python modules the same as the 4Suite in HMRC's app. HMRC's FPS and EPS validation needs this (see the patch header) |
 | `tests/` | The comparison with HMRC's own server |
 
 The build also changes two lines of Python's `setup.py`: it skips Tk, and it

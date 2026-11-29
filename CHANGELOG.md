@@ -4,6 +4,22 @@ Versions are release dates (UTC).
 
 ## Next release
 
+- Fixed: with the built-in runtime, "Internal error" when you send an FPS or
+  EPS. HMRC's copy of 4Suite-XML has small changes, and the built-in runtime
+  now has the same changes. The comparison tests now check every Python
+  module of these packages and the submission validation.
+
+## 2026.11.27.2
+
+- Fixed: the app in the 2026.11.27 DMG failed `codesign --verify --strict`.
+  The DMG build now checks the app as it is in the DMG.
+
+## 2026.11.27
+
+- The DMG window shows an arrow from the app to the Applications folder.
+
+## 2026.11.21
+
 - First release.
 - Opens the installed HMRC Basic PAYE Tools in a native window, with the same
   start-up, exit warning and automatic backup as HMRC's app.

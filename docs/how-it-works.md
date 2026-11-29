@@ -52,7 +52,8 @@ includes a **built-in runtime** and uses it by default on all Macs:
 - **Python 2.7.16**, with UCS-2 strings (the same as HMRC's build), with the
   Apple Silicon patches from pyenv.
 - Native builds of the **open-source** packages that have C code, in the same
-  versions as HMRC's app: 4Suite-XML 1.0.2, Pillow 6.2.2, lxml 4.5.2 and
+  versions as HMRC's app: 4Suite-XML 1.0.2 (with the same changes as HMRC's
+  copy), Pillow 6.2.2, lxml 4.5.2 and
   scandir 1.10.0.
 - OpenSSL, SQLite and libjpeg-turbo, built from pinned sources and linked
   statically. libxml2, libxslt, zlib and libffi come from macOS (HMRC's lxml
