@@ -58,9 +58,18 @@ where it always does: the **HMRC** folder in your home folder
 (`~/HMRC/payetools-rti`), with backups in its `backups` folder. To see it,
 choose **PAYE Launcher > Show Data Folder**.
 
-PAYE Launcher sends nothing about you anywhere. It connects to GOV.UK only
-when you ask it to download Basic PAYE Tools. Basic PAYE Tools itself connects
-to HMRC when you send submissions and to GOV.UK to check for updates, as usual.
+PAYE Launcher sends nothing about you anywhere. It connects to GOV.UK when you
+ask it to download Basic PAYE Tools. About once a day it also reads the GOV.UK
+download page and the latest PAYE Launcher release on GitHub, to tell you about
+new versions. These requests carry no data about you or your payroll. To stop
+them, clear **PAYE Launcher > Check for Updates Automatically**. Basic PAYE
+Tools itself connects to HMRC when you send submissions and to GOV.UK to check
+for updates, as usual.
+
+**Safety checks.** PAYE Launcher remembers the newest version of Basic PAYE
+Tools that opened your data. It warns you if it finds an older copy. When a
+newer version starts for the first time, it asks Basic PAYE Tools to make a
+backup first.
 
 ## Questions
 
@@ -109,6 +118,12 @@ built-in runtime are universal: one download works on both.
   **Do not post payroll or personal data.**
 
 For questions about payroll, calculations or submissions, contact HMRC.
+
+## Guides
+
+- [Basic PAYE Tools does not open on a Mac](docs/guides/basic-paye-tools-not-opening-on-mac.md)
+- [HMRC's Terminal commands for Basic PAYE Tools](docs/guides/rti-runserver-terminal-commands.md)
+- [Basic PAYE Tools after Apple ends Rosetta](docs/guides/basic-paye-tools-after-rosetta.md)
 
 ## Check a download
 

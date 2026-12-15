@@ -22,6 +22,9 @@ enum MainMenu {
         let appMenu = NSMenu()
         _ = add(appMenu, "About \(name)", #selector(AppDelegate.showAbout(_:)), target: delegate)
         appMenu.addItem(.separator())
+        _ = add(appMenu, "Check for Updates…", #selector(AppDelegate.checkForUpdates(_:)), target: delegate)
+        _ = add(appMenu, "Check for Updates Automatically", #selector(AppDelegate.toggleAutomaticUpdateChecks(_:)), target: delegate)
+        appMenu.addItem(.separator())
         if showRuntimeOption {
             runtimeItem = add(appMenu, "Use Built-in Runtime", #selector(AppDelegate.toggleNativeRuntime(_:)), target: delegate)
             appMenu.addItem(.separator())

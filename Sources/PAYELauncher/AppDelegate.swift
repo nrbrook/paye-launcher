@@ -2,7 +2,7 @@ import AppKit
 import PAYELauncherCore
 import WebKit
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     let paths = Paths()
     let preferences = Preferences()
     lazy var logger = Logger(directory: paths.logs)
@@ -49,6 +49,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.showWindow(nil)
         NSApp.activate(ignoringOtherApps: true)
         boot()
+    }
+
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(toggleAutomaticUpdateChecks(_:)) {
+            item.state = preferences.checksForUpdates ? .on : .off
+        }
+        return true
     }
 
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
@@ -233,13 +240,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func prepareAndStart() {
         guard let server else { return }
-        mainWindow?.showStatus("Updating the database…")
+        let installed = server.install.version
+        let check = DataVersionCheck.evaluate(installed: installed, lastUsed: preferences.highestBPTVersion)
+        if case .downgrade(let newer) = check {
+            log("Basic PAYE Tools \(installed) is older than \(newer), which already opened the data")
+            switch Alerts.olderVersion(installed: installed, newer: newer) {
+            case .openAnyway: break
+            case .openGovUK:
+                NSWorkspace.shared.open(BPTDownload.pageURL)
+                NSApp.terminate(nil)
+                return
+            case .quit:
+                NSApp.terminate(nil)
+                return
+            }
+        }
+        // The database can change when a newer version starts. Make HMRC's own backup first.
+        var backupFirst = false
+        switch check {
+        case .firstUse, .upgrade: backupFirst = FileManager.default.fileExists(atPath: paths.database.path)
+        case .unchanged, .downgrade: break
+        }
+        mainWindow?.showStatus(backupFirst ? "Making a backup…" : "Updating the database…")
         DispatchQueue.global(qos: .userInitiated).async {
+            if backupFirst {
+                let backup = server.runCommand(["autobackup"], timeout: 600)
+                if backup != 0 {
+                    let carryOn = DispatchQueue.main.sync { Alerts.confirmContinueWithoutBackup() }
+                    guard carryOn else {
+                        DispatchQueue.main.async { NSApp.terminate(nil) }
+                        return
+                    }
+                }
+                DispatchQueue.main.async { self.mainWindow?.showStatus("Updating the database…") }
+            }
             let status = server.runCommand(["startdb"], timeout: 1800)
             guard status == 0 else {
                 DispatchQueue.main.async { self.startupFailed("The database could not be prepared.") }
                 return
             }
+            self.preferences.highestBPTVersion = DataVersionCheck.highest(installed, self.preferences.highestBPTVersion)
             DispatchQueue.main.async { self.mainWindow?.showStatus("Checking for updates…") }
             server.runCommand(["updatecheck"], timeout: 30)
             DispatchQueue.main.async { self.mainWindow?.showStatus("Starting…") }
@@ -253,6 +293,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    // MARK: Updates
+
+    private func checkForUpdatesIfDue() {
+        guard preferences.checksForUpdates else { return }
+        if let last = preferences.lastUpdateCheck, Date().timeIntervalSince(last) < 86_400 { return }
+        runUpdateCheck(manual: false)
+    }
+
+    private func runUpdateCheck(manual: Bool) {
+        let installed = server?.install.version
+        let logger = self.logger
+        DispatchQueue.global(qos: .utility).async {
+            let report = UpdateChecker(log: { logger.write($0) }).check(installedBPT: installed, appVersion: AppInfo.version)
+            DispatchQueue.main.async { self.showUpdateReport(report, manual: manual) }
+        }
+    }
+
+    private func showUpdateReport(_ report: UpdateReport, manual: Bool) {
+        if !report.incomplete { preferences.lastUpdateCheck = Date() }
+        var shown = report
+        if !manual {
+            // Tell the user once for each version.
+            if shown.newBPTVersion == preferences.notifiedBPTVersion { shown.newBPTVersion = nil }
+            if shown.newAppVersion == preferences.notifiedAppVersion { shown.newAppVersion = nil }
+            if shown.isEmpty { return }
+        }
+        if let version = shown.newBPTVersion { preferences.notifiedBPTVersion = version }
+        if let version = shown.newAppVersion { preferences.notifiedAppVersion = version }
+        Alerts.showUpdates(shown, manual: manual, window: mainWindow?.window)
+    }
+
     private func waitAndLoad() {
         guard let server else { return }
         mainWindow?.showStatus("Waiting for response from web server…")
@@ -262,6 +333,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 if ready {
                     self.log("Web server is ready at \(server.local.baseURL.absoluteString)")
                     self.mainWindow?.load(server.local.baseURL)
+                    self.checkForUpdatesIfDue()
                 } else if server.isRunning || server.adopted {
                     self.startupFailed("The web server did not respond.")
                 }
@@ -356,6 +428,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func updateRuntimeMenuItem() {
         runtimeMenuItem?.state = preferences.runtime == .native ? .on : .off
+    }
+
+    @objc func checkForUpdates(_ sender: Any?) { runUpdateCheck(manual: true) }
+
+    @objc func toggleAutomaticUpdateChecks(_ sender: Any?) {
+        preferences.checksForUpdates.toggle()
+        log("Automatic update checks: \(preferences.checksForUpdates ? "on" : "off")")
     }
 
     @objc func showDataFolder(_ sender: Any?) { NSWorkspace.shared.open(paths.userData) }

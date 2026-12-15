@@ -22,6 +22,15 @@ public enum BPTDownload {
         guard let best = matches.max(by: { BPTInstallation.compareVersions($0.1, $1.1) == .orderedAscending }) else { return nil }
         return URL(string: best.0, relativeTo: base)?.absoluteURL
     }
+
+    /// The newest version that the GOV.UK page offers for macOS ("26.1.26134.173934").
+    public static func latestVersion(fromPage html: String) -> String? {
+        guard let name = downloadURL(fromPage: html)?.lastPathComponent else { return nil }
+        let prefix = "payetools-rti-"
+        let suffix = "-osx.zip"
+        guard name.hasPrefix(prefix), name.hasSuffix(suffix) else { return nil }
+        return String(name.dropFirst(prefix.count).dropLast(suffix.count))
+    }
 }
 
 /// The result of `pkgutil --check-signature`.

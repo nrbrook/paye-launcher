@@ -10,6 +10,7 @@ public struct Paths: Sendable {
 
     /// The Basic PAYE Tools data folder (database, backups, settings, logs).
     public var userData: URL { home.appendingPathComponent("HMRC/payetools-rti", isDirectory: true) }
+    public var database: URL { userData.appendingPathComponent("sqlite3.db") }
     public var logs: URL { userData.appendingPathComponent("logs", isDirectory: true) }
     /// The settings file of the HMRC user interface; we read the port from it.
     public var shellSettings: URL { userData.appendingPathComponent("bptshell-settings.ini") }

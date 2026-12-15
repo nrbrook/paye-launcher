@@ -23,17 +23,25 @@ code. At each start it:
    `uk.gov.hmrc.bptrti`), so HMRC updates are used automatically. If there is
    none, it offers to install it (see below).
 2. Reads the port from `~/HMRC/payetools-rti/bptshell-settings.ini` (default 46729).
-3. Runs the same server commands as HMRC's user interface does
+3. Compares the installed version with the newest version that opened the data
+   (kept in PAYE Launcher's settings). If the installed copy is older, it
+   warns the user. If it is newer, or there is no record, and a database
+   exists, it runs `rti autobackup` before anything else changes the database.
+4. Runs the same server commands as HMRC's user interface does
    (found from the strings in HMRC's app and from the server's command list):
    - `rti startdb`: makes or migrates the database,
    - `rti updatecheck`: checks GOV.UK for a new version,
    - `rti runserver <port>`: starts the web server.
-4. Shows `http://127.0.0.1:<port>/` in a WebKit window. Links to other sites
+5. Shows `http://127.0.0.1:<port>/` in a WebKit window. Links to other sites
    open in the default browser. PDFs go to Downloads. `window.print()` opens
    the macOS print panel.
-5. At quit, asks the server `system/hasOutstandingSubmissions` (and the PCT
+6. At quit, asks the server `system/hasOutstandingSubmissions` (and the PCT
    version) and shows HMRC's warning if data is not sent. It then stops the
    server and runs `rti autobackup`, as HMRC's user interface does.
+
+About once a day, after the page has loaded, PAYE Launcher reads the GOV.UK
+download page and the GitHub API for the latest PAYE Launcher release, and
+tells the user once about each newer version. The user can turn this off.
 
 The user's data stays in `~/HMRC/payetools-rti`, the folder that the HMRC
 server always uses. PAYE Launcher never writes to the HMRC app.

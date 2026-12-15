@@ -138,4 +138,79 @@ enum Alerts {
         alert.addButton(withTitle: "Later")
         return alert.runModal() == .alertFirstButtonReturn
     }
+
+    enum OlderVersionChoice { case openAnyway, openGovUK, quit }
+
+    static func olderVersion(installed: String, newer: String) -> OlderVersionChoice {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "This copy of Basic PAYE Tools is older than your data"
+        alert.informativeText = """
+        Your payroll data was last opened with Basic PAYE Tools \(newer). The copy that PAYE Launcher found is \(installed). \
+        An older copy may not open the data, or may damage it.
+
+        Install the newest version from GOV.UK, or quit and ask HMRC for help. If you have a backup, keep it.
+        """
+        alert.addButton(withTitle: "Quit")
+        alert.addButton(withTitle: "Open GOV.UK")
+        alert.addButton(withTitle: "Open Anyway")
+        switch alert.runModal() {
+        case .alertSecondButtonReturn: return .openGovUK
+        case .alertThirdButtonReturn: return .openAnyway
+        default: return .quit
+        }
+    }
+
+    static func confirmContinueWithoutBackup() -> Bool {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "The backup was not made"
+        alert.informativeText = """
+        PAYE Launcher tried to back up your data before it starts this version of Basic PAYE Tools, which can \
+        change the database. The backup did not finish. The log file has more information.
+
+        To be safe, click Quit and copy the folder HMRC/payetools-rti in your home folder first.
+        """
+        alert.addButton(withTitle: "Quit")
+        alert.addButton(withTitle: "Continue Without Backup")
+        return alert.runModal() == .alertSecondButtonReturn
+    }
+
+    static func showUpdates(_ report: UpdateReport, manual: Bool, window: NSWindow?) {
+        let alert = NSAlert()
+        var lines: [String] = []
+        var actions: [() -> Void] = []
+        if let version = report.newBPTVersion {
+            lines.append("Basic PAYE Tools \(version) is on GOV.UK. Back up your data, then install it from GOV.UK.")
+            alert.addButton(withTitle: "Open GOV.UK")
+            actions.append { NSWorkspace.shared.open(BPTDownload.pageURL) }
+        }
+        if let version = report.newAppVersion {
+            lines.append("PAYE Launcher \(version) is available on GitHub.")
+            alert.addButton(withTitle: "Open Download Page")
+            let page = report.appReleaseURL ?? UpdateCheck.releasesPage
+            actions.append { NSWorkspace.shared.open(page) }
+        }
+        if lines.isEmpty {
+            alert.messageText = report.incomplete ? "Could not check for updates" : "You are up to date"
+            alert.informativeText = report.incomplete
+                ? "GOV.UK or GitHub did not answer. Check the internet connection and try again."
+                : "Basic PAYE Tools and PAYE Launcher are the newest versions."
+            alert.addButton(withTitle: "OK")
+        } else {
+            alert.messageText = "Updates are available"
+            alert.informativeText = lines.joined(separator: "\n\n")
+                + (manual ? "" : "\n\nTo turn off these checks, clear PAYE Launcher > Check for Updates Automatically.")
+            alert.addButton(withTitle: manual ? "Close" : "Later")
+        }
+        let finish: (NSApplication.ModalResponse) -> Void = { response in
+            let index = response.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+            if actions.indices.contains(index) { actions[index]() }
+        }
+        if let window, window.isVisible {
+            alert.beginSheetModal(for: window, completionHandler: finish)
+        } else {
+            finish(alert.runModal())
+        }
+    }
 }

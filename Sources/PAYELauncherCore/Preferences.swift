@@ -26,6 +26,36 @@ public struct Preferences {
         nonmutating set { defaults.set(Self.clampZoom(newValue), forKey: Self.zoomKey) }
     }
 
+    // MARK: Updates and data version
+
+    /// Look for newer versions of Basic PAYE Tools and PAYE Launcher. The default is on.
+    public var checksForUpdates: Bool {
+        get { defaults.object(forKey: "checkForUpdates") as? Bool ?? true }
+        nonmutating set { defaults.set(newValue, forKey: "checkForUpdates") }
+    }
+
+    public var lastUpdateCheck: Date? {
+        get { defaults.object(forKey: "lastUpdateCheck") as? Date }
+        nonmutating set { defaults.set(newValue, forKey: "lastUpdateCheck") }
+    }
+
+    /// The newest versions that the user was told about, so the same notice does not repeat.
+    public var notifiedBPTVersion: String? {
+        get { defaults.string(forKey: "notifiedBPTVersion") }
+        nonmutating set { defaults.set(newValue, forKey: "notifiedBPTVersion") }
+    }
+
+    public var notifiedAppVersion: String? {
+        get { defaults.string(forKey: "notifiedAppVersion") }
+        nonmutating set { defaults.set(newValue, forKey: "notifiedAppVersion") }
+    }
+
+    /// The newest Basic PAYE Tools version that PAYE Launcher started on this data.
+    public var highestBPTVersion: String? {
+        get { defaults.string(forKey: "highestBPTVersion") }
+        nonmutating set { defaults.set(newValue, forKey: "highestBPTVersion") }
+    }
+
     public static func clampZoom(_ value: Double) -> Double {
         min(3.0, max(0.5, (value * 10).rounded() / 10))
     }

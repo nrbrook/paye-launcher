@@ -4,6 +4,15 @@ Versions are release dates (UTC).
 
 ## Next release
 
+- New: PAYE Launcher tells you when a newer Basic PAYE Tools is on GOV.UK, or
+  a newer PAYE Launcher is on GitHub. It checks about once a day and tells you
+  once for each version. **Check for Updates…** checks now, and **Check for
+  Updates Automatically** turns the daily check off.
+- New: PAYE Launcher remembers the newest Basic PAYE Tools version that opened
+  your data, and warns you before it opens the data with an older copy.
+- New: when a newer Basic PAYE Tools starts for the first time, PAYE Launcher
+  makes HMRC's automatic backup first, before the database can change.
+- New: guides for people whose Basic PAYE Tools does not open.
 - Fixed: with the built-in runtime, "Internal error" when you send an FPS or
   EPS. HMRC's copy of 4Suite-XML has small changes, and the built-in runtime
   now has the same changes. The comparison tests now check every Python
