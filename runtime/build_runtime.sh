@@ -42,7 +42,7 @@ echo "==> Joining arm64 and x86_64 into $OUT"
 rm -rf "$OUT"
 ditto "$ARM" "$OUT"
 
-is_macho() { file -b "$1" | grep -q "Mach-O"; }
+is_macho() { grep -q "Mach-O" <<< "$(file -b "$1")"; }
 bad=0
 while IFS= read -r -d '' file; do
   rel="${file#"$ARM"/}"

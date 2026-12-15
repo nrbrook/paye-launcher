@@ -232,8 +232,8 @@ PYEOF
 # Every Mach-O file must be $ARCH only and link only to macOS system libraries.
 bad=0
 while IFS= read -r -d '' f; do
-  if file "$f" | grep -q "Mach-O"; then
-    lipo -archs "$f" | grep -qx "$ARCH" || { echo "Not $ARCH-only: $f" >&2; bad=1; }
+  if grep -q "Mach-O" <<< "$(file "$f")"; then
+    grep -qx "$ARCH" <<< "$(lipo -archs "$f")" || { echo "Not $ARCH-only: $f" >&2; bad=1; }
     if otool -L "$f" | tail -n +2 | awk '{print $1}' | grep -v -E '^(/usr/lib/|/System/)'; then
       echo "Non-system library in $f" >&2; bad=1
     fi

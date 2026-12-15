@@ -78,7 +78,7 @@ else
 fi
 if [ -d "$APP/Contents/Resources/runtime" ]; then
   while IFS= read -r -d '' file; do
-    if file -b "$file" | grep -q "Mach-O"; then codesign "${sign_flags[@]}" "$file"; fi
+    if grep -q "Mach-O" <<< "$(file -b "$file")"; then codesign "${sign_flags[@]}" "$file"; fi
   done < <(find "$APP/Contents/Resources/runtime" -type f \( -name '*.so' -o -name '*.dylib' -o -perm -u+x \) -print0)
 fi
 codesign "${sign_flags[@]}" --entitlements app/entitlements.plist "$APP"
