@@ -125,12 +125,31 @@ jobs:
           if [ "$SIGNED" = true ]; then args+=(--notarize); fi
           scripts/package_app.sh "${args[@]}"
 
+      # The file that Sparkle in the app reads to find this update. It needs a
+      # signed build, the SPARKLE_PRIVATE_KEY secret and the matching public
+      # key in app/sparkle-public-key.txt (which is already in this build).
+      - name: Sign the update for Sparkle
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+          SIGNED: ${{ steps.signing.outputs.signed }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if [ "$SIGNED" != true ] || [ -z "$SPARKLE_PRIVATE_KEY" ] || [ -z "$(tr -d '[:space:]' < app/sparkle-public-key.txt)" ]; then
+            echo "::warning::No appcast. Installed apps will not find this release. It needs a signed build, the SPARKLE_PRIVATE_KEY secret and app/sparkle-public-key.txt."
+            exit 0
+          fi
+          key="$RUNNER_TEMP/sparkle.key"
+          trap 'rm -f "$key"' EXIT
+          (umask 077; printf '%s' "$SPARKLE_PRIVATE_KEY" > "$key")
+          SPARKLE_PRIVATE_KEY_FILE="$key" scripts/make_appcast.sh "dist/PAYE-Launcher-$VERSION.dmg" "$VERSION" dist/appcast.xml
+
       - uses: actions/upload-artifact@v7
         with:
           name: release-dmg
           path: |
             dist/*.dmg
             dist/*.sha256
+            dist/appcast.xml
           retention-days: 7
 
       - name: Remove signing keychain
@@ -220,7 +239,9 @@ jobs:
             echo
             echo "PAYE Launcher is not made by, connected with or endorsed by HMRC."
           } > "$notes"
+          files=(dist/*.dmg dist/*.sha256)
+          if [ -f dist/appcast.xml ]; then files+=(dist/appcast.xml); fi
           flags=()
           if [ "$DRAFT" = true ] || [ "$SIGNED" != true ]; then flags+=(--draft); fi
-          gh release create "v$VERSION" dist/*.dmg dist/*.sha256 -R "$GITHUB_REPOSITORY" \
+          gh release create "v$VERSION" "${files[@]}" -R "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --title "PAYE Launcher $VERSION" --notes-file "$notes" "${flags[@]}"

@@ -39,34 +39,15 @@ struct UpdateCheckTests {
         #expect(UpdateCheck.newerBPT(installed: nil, page: page) == "26.1.26134.173934")
     }
 
-    @Test func readsTheGitHubRelease() throws {
-        let json = #"{"tag_name":"v2026.12.01","html_url":"https://github.com/nrbrook/paye-launcher/releases/tag/v2026.12.01"}"#
-        let release = try #require(UpdateCheck.latestAppRelease(fromJSON: Data(json.utf8)))
-        #expect(release.version == "2026.12.01")
-        #expect(release.url.absoluteString.hasSuffix("v2026.12.01"))
-        #expect(UpdateCheck.latestAppRelease(fromJSON: Data("{}".utf8)) == nil)
-        #expect(UpdateCheck.latestAppRelease(fromJSON: Data(#"{"tag_name":"nightly"}"#.utf8)) == nil)
-    }
-
-    @Test func comparesAppVersions() {
-        #expect(UpdateCheck.isNewerApp(current: "2026.11.27", latest: "2026.11.27.2"))
-        #expect(!UpdateCheck.isNewerApp(current: "2026.11.27.2", latest: "2026.11.27.2"))
-        #expect(!UpdateCheck.isNewerApp(current: "development", latest: "2026.11.27"))
-    }
-
-    @Test func checkerCombinesBothAnswers() {
-        let checker = UpdateChecker(fetch: { url in
-            if url == BPTDownload.pageURL { return Data(page.utf8) }
-            return Data(#"{"tag_name":"2099.01.01"}"#.utf8)
-        })
-        let report = checker.check(installedBPT: "25.2.1", appVersion: "2026.11.27")
+    @Test func checkerReportsANewerBasicPAYEToolsVersion() {
+        let checker = UpdateChecker(fetch: { _ in Data(page.utf8) })
+        let report = checker.check(installedBPT: "25.2.1")
         #expect(report.newBPTVersion == "26.1.26134.173934")
-        #expect(report.newAppVersion == "2099.01.01")
         #expect(!report.incomplete)
     }
 
     @Test func checkerMarksAMissingAnswerAsIncomplete() {
-        let report = UpdateChecker(fetch: { _ in nil }).check(installedBPT: "25.2.1", appVersion: "2026.11.27")
+        let report = UpdateChecker(fetch: { _ in nil }).check(installedBPT: "25.2.1")
         #expect(report.isEmpty)
         #expect(report.incomplete)
     }

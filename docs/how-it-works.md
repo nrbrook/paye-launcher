@@ -40,8 +40,15 @@ code. At each start it:
    server and runs `rti autobackup`, as HMRC's user interface does.
 
 About once a day, after the page has loaded, PAYE Launcher reads the GOV.UK
-download page and the GitHub API for the latest PAYE Launcher release, and
-tells the user once about each newer version. The user can turn this off.
+download page and tells the user once about each newer Basic PAYE Tools. The
+user can turn this off.
+
+PAYE Launcher updates itself with [Sparkle](https://sparkle-project.org)
+(`Contents/Frameworks/Sparkle.framework`). Sparkle reads `appcast.xml` from the
+newest GitHub release (`releases/latest/download/appcast.xml`), shows its own
+window, downloads the DMG, checks its EdDSA signature against `SUPublicEDKey`
+in `Info.plist`, and replaces the app. A build without that key (a local or
+pull-request build) does not update itself. See `docs/releasing.md`.
 
 The user's data stays in `~/HMRC/payetools-rti`, the folder that the HMRC
 server always uses. PAYE Launcher never writes to the HMRC app.

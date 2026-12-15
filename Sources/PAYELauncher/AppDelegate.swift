@@ -1,5 +1,6 @@
 import AppKit
 import PAYELauncherCore
+import Sparkle
 import WebKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
@@ -12,6 +13,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private var signalSources: [DispatchSourceSignal] = []
     private let printBridge = PrintBridge()
     private var runtimeMenuItem: NSMenuItem?
+    /// Updates of PAYE Launcher itself. Nil in a build that has no update key.
+    private var appUpdater: SPUStandardUpdaterController?
     private var installJob: BPTInstallJob?
     private var installTimer: Timer?
 
@@ -40,6 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         log("\(AppInfo.name) \(AppInfo.version) starting on macOS \(ProcessInfo.processInfo.operatingSystemVersionString)")
+        startAppUpdater()
         runtimeMenuItem = MainMenu.install(delegate: self, showRuntimeOption: canUseNative)
         updateRuntimeMenuItem()
         installSignalHandlers()
@@ -54,6 +58,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         if item.action == #selector(toggleAutomaticUpdateChecks(_:)) {
             item.state = preferences.checksForUpdates ? .on : .off
+        }
+        if item.action == #selector(checkForAppUpdates(_:)) {
+            return appUpdater?.updater.canCheckForUpdates ?? false
         }
         return true
     }
@@ -301,11 +308,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         runUpdateCheck(manual: false)
     }
 
+    /// Sparkle checks every day, downloads a signed update and installs it when the user agrees.
+    private func startAppUpdater() {
+        let key = Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") as? String
+        guard let key, !key.isEmpty else {
+            log("Updates of \(AppInfo.name): off, because this build has no update key")
+            return
+        }
+        let controller = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: nil, userDriverDelegate: nil)
+        controller.updater.automaticallyChecksForUpdates = preferences.checksForUpdates
+        controller.startUpdater()
+        appUpdater = controller
+    }
+
     private func runUpdateCheck(manual: Bool) {
         let installed = server?.install.version
         let logger = self.logger
         DispatchQueue.global(qos: .utility).async {
-            let report = UpdateChecker(log: { logger.write($0) }).check(installedBPT: installed, appVersion: AppInfo.version)
+            let report = UpdateChecker(log: { logger.write($0) }).check(installedBPT: installed)
             DispatchQueue.main.async { self.showUpdateReport(report, manual: manual) }
         }
     }
@@ -316,11 +336,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if !manual {
             // Tell the user once for each version.
             if shown.newBPTVersion == preferences.notifiedBPTVersion { shown.newBPTVersion = nil }
-            if shown.newAppVersion == preferences.notifiedAppVersion { shown.newAppVersion = nil }
             if shown.isEmpty { return }
         }
         if let version = shown.newBPTVersion { preferences.notifiedBPTVersion = version }
-        if let version = shown.newAppVersion { preferences.notifiedAppVersion = version }
         Alerts.showUpdates(shown, manual: manual, window: mainWindow?.window)
     }
 
@@ -430,10 +448,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         runtimeMenuItem?.state = preferences.runtime == .native ? .on : .off
     }
 
-    @objc func checkForUpdates(_ sender: Any?) { runUpdateCheck(manual: true) }
+    @objc func checkForAppUpdates(_ sender: Any?) { appUpdater?.checkForUpdates(sender) }
+
+    @objc func checkForBPTUpdates(_ sender: Any?) { runUpdateCheck(manual: true) }
 
     @objc func toggleAutomaticUpdateChecks(_ sender: Any?) {
         preferences.checksForUpdates.toggle()
+        appUpdater?.updater.automaticallyChecksForUpdates = preferences.checksForUpdates
         log("Automatic update checks: \(preferences.checksForUpdates ? "on" : "off")")
     }
 

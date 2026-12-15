@@ -60,11 +60,18 @@ choose **PAYE Launcher > Show Data Folder**.
 
 PAYE Launcher sends nothing about you anywhere. It connects to GOV.UK when you
 ask it to download Basic PAYE Tools. About once a day it also reads the GOV.UK
-download page and the latest PAYE Launcher release on GitHub, to tell you about
-new versions. These requests carry no data about you or your payroll. To stop
-them, clear **PAYE Launcher > Check for Updates Automatically**. Basic PAYE
-Tools itself connects to HMRC when you send submissions and to GOV.UK to check
-for updates, as usual.
+download page, to tell you about a new Basic PAYE Tools, and a small file on
+GitHub, to find a new PAYE Launcher. These requests carry no data about you or
+your payroll, and Sparkle (the update library) does not send a system profile.
+To stop them, clear **PAYE Launcher > Check for Updates Automatically**. Basic
+PAYE Tools itself connects to HMRC when you send submissions and to GOV.UK to
+check for updates, as usual.
+
+**Updates of PAYE Launcher.** When a new version is ready, PAYE Launcher asks
+if you want to install it. It downloads the update from GitHub, checks the
+signature, replaces itself and opens again. **PAYE Launcher > Check for
+PAYE Launcher Updates…** checks now. Versions before this feature do not
+update themselves: install the new version from the DMG once.
 
 **Safety checks.** PAYE Launcher remembers the newest version of Basic PAYE
 Tools that opened your data. It warns you if it finds an older copy. When a

@@ -51,7 +51,32 @@ for arch in arm64 x86_64; do
 done
 lipo -create "$WORK/PAYELauncher-arm64" "$WORK/PAYELauncher-x86_64" -output "$APP/Contents/MacOS/$APP_NAME"
 
+# Sparkle updates the app. The framework is already universal. The app is not
+# sandboxed, so Sparkle does not need its XPC services.
+FRAMEWORKS="$APP/Contents/Frameworks"
+SPARKLE="$FRAMEWORKS/Sparkle.framework"
+mkdir -p "$FRAMEWORKS"
+ditto "$(swift build -c release --triple arm64-apple-macosx13.0 --show-bin-path)/Sparkle.framework" "$SPARKLE"
+rm -rf "$SPARKLE/XPCServices" "$SPARKLE/Versions/B/XPCServices"
+install_name_tool -add_rpath "@executable_path/../Frameworks" "$APP/Contents/MacOS/$APP_NAME"
+
 sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD/" app/Info.plist > "$APP/Contents/Info.plist"
+# Updates are on when app/sparkle-public-key.txt holds the public EdDSA key.
+# The release workflow signs each update with the matching private key.
+SPARKLE_PUBLIC_KEY="$(tr -d '[:space:]' < app/sparkle-public-key.txt)"
+if [ -n "$SPARKLE_PUBLIC_KEY" ]; then
+  for entry in \
+    "SUFeedURL string https://github.com/nrbrook/paye-launcher/releases/latest/download/appcast.xml" \
+    "SUPublicEDKey string $SPARKLE_PUBLIC_KEY" \
+    "SUEnableAutomaticChecks bool true" \
+    "SUScheduledCheckInterval integer 86400" \
+    "SUEnableSystemProfiling bool false"; do
+    read -r key type value <<< "$entry"
+    /usr/libexec/PlistBuddy -c "Add :$key $type $value" "$APP/Contents/Info.plist"
+  done
+else
+  echo "==> No Sparkle public key in app/sparkle-public-key.txt: this build does not update itself"
+fi
 plutil -lint -s "$APP/Contents/Info.plist"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 
@@ -59,6 +84,7 @@ swift scripts/make_icon.swift "$WORK/AppIcon.iconset" > /dev/null
 iconutil -c icns "$WORK/AppIcon.iconset" -o "$APP/Contents/Resources/AppIcon.icns"
 cp LICENSE "$APP/Contents/Resources/LICENSE.txt"
 cp THIRD-PARTY-NOTICES.md "$APP/Contents/Resources/THIRD-PARTY-NOTICES.md"
+cp .build/checkouts/Sparkle/LICENSE "$APP/Contents/Resources/Sparkle-LICENSE.txt"
 
 if [ "$WITH_RUNTIME" = 1 ]; then
   [ -x "$RUNTIME/python/bin/python2.7" ] || { echo "No runtime at $RUNTIME (run runtime/build_runtime.sh or use --no-runtime)" >&2; exit 1; }
@@ -81,6 +107,10 @@ if [ -d "$APP/Contents/Resources/runtime" ]; then
     if grep -q "Mach-O" <<< "$(file -b "$file")"; then codesign "${sign_flags[@]}" "$file"; fi
   done < <(find "$APP/Contents/Resources/runtime" -type f \( -name '*.so' -o -name '*.dylib' -o -perm -u+x \) -print0)
 fi
+# Sparkle: sign the parts inside first, then the framework, then the app.
+codesign "${sign_flags[@]}" "$SPARKLE/Versions/B/Autoupdate"
+codesign "${sign_flags[@]}" "$SPARKLE/Versions/B/Updater.app"
+codesign "${sign_flags[@]}" "$SPARKLE"
 codesign "${sign_flags[@]}" --entitlements app/entitlements.plist "$APP"
 codesign --verify --deep --strict "$APP"
 

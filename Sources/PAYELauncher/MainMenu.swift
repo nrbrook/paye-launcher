@@ -1,6 +1,14 @@
 import AppKit
 
 enum MainMenu {
+    private static func updateItems(_ name: String) -> [(String, Selector)] {
+        [
+            ("Check for \(name) Updates…", #selector(AppDelegate.checkForAppUpdates(_:))),
+            ("Check for Basic PAYE Tools Updates…", #selector(AppDelegate.checkForBPTUpdates(_:))),
+            ("Check for Updates Automatically", #selector(AppDelegate.toggleAutomaticUpdateChecks(_:))),
+        ]
+    }
+
     /// Builds the menu bar. Returns the "Use Built-in Runtime" item, if shown.
     @discardableResult
     static func install(delegate: AppDelegate, showRuntimeOption: Bool) -> NSMenuItem? {
@@ -22,8 +30,7 @@ enum MainMenu {
         let appMenu = NSMenu()
         _ = add(appMenu, "About \(name)", #selector(AppDelegate.showAbout(_:)), target: delegate)
         appMenu.addItem(.separator())
-        _ = add(appMenu, "Check for Updates…", #selector(AppDelegate.checkForUpdates(_:)), target: delegate)
-        _ = add(appMenu, "Check for Updates Automatically", #selector(AppDelegate.toggleAutomaticUpdateChecks(_:)), target: delegate)
+        for (title, action) in updateItems(name) { _ = add(appMenu, title, action, target: delegate) }
         appMenu.addItem(.separator())
         if showRuntimeOption {
             runtimeItem = add(appMenu, "Use Built-in Runtime", #selector(AppDelegate.toggleNativeRuntime(_:)), target: delegate)

@@ -185,20 +185,14 @@ enum Alerts {
             alert.addButton(withTitle: "Open GOV.UK")
             actions.append { NSWorkspace.shared.open(BPTDownload.pageURL) }
         }
-        if let version = report.newAppVersion {
-            lines.append("PAYE Launcher \(version) is available on GitHub.")
-            alert.addButton(withTitle: "Open Download Page")
-            let page = report.appReleaseURL ?? UpdateCheck.releasesPage
-            actions.append { NSWorkspace.shared.open(page) }
-        }
         if lines.isEmpty {
             alert.messageText = report.incomplete ? "Could not check for updates" : "You are up to date"
             alert.informativeText = report.incomplete
-                ? "GOV.UK or GitHub did not answer. Check the internet connection and try again."
-                : "Basic PAYE Tools and PAYE Launcher are the newest versions."
+                ? "GOV.UK did not answer. Check the internet connection and try again."
+                : "This is the newest version of Basic PAYE Tools."
             alert.addButton(withTitle: "OK")
         } else {
-            alert.messageText = "Updates are available"
+            alert.messageText = "A Basic PAYE Tools update is available"
             alert.informativeText = lines.joined(separator: "\n\n")
                 + (manual ? "" : "\n\nTo turn off these checks, clear PAYE Launcher > Check for Updates Automatically.")
             alert.addButton(withTitle: manual ? "Close" : "Later")

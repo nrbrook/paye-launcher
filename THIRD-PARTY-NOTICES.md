@@ -16,6 +16,7 @@ each under its own license. The full license texts are inside the app at
 | Pillow | 6.2.2 | HPND (PIL license) | Images |
 | lxml | 4.5.2 | BSD-3-Clause (and others, see its LICENSES.txt) | XML |
 | scandir | 1.10.0 | BSD-3-Clause | File system |
+| Sparkle | 2.11.0 | MIT (with notices for bsdiff, sais and ed25519; see `Sparkle-LICENSE.txt` in the app) | Updates of PAYE Launcher |
 
 The built-in runtime also uses libraries that are part of macOS (libxml2,
 libxslt, zlib, libffi).

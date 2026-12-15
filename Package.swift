@@ -9,6 +9,10 @@ let package = Package(
     products: [
         .executable(name: "PAYELauncher", targets: ["PAYELauncher"]),
     ],
+    dependencies: [
+        // Updates of PAYE Launcher itself: signed downloads, then install and restart.
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.0"),
+    ],
     targets: [
         // Logic without UI: finding Basic PAYE Tools, building server commands,
         // running processes, URL policy. Covered by unit tests.
@@ -16,7 +20,10 @@ let package = Package(
         // The AppKit app: window, web view, menus.
         .executableTarget(
             name: "PAYELauncher",
-            dependencies: ["PAYELauncherCore"],
+            dependencies: [
+                "PAYELauncherCore",
+                .product(name: "Sparkle", package: "Sparkle"),
+            ],
             swiftSettings: swiftSettings
         ),
         .testTarget(

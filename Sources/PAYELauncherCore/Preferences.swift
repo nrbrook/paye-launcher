@@ -45,11 +45,6 @@ public struct Preferences {
         nonmutating set { defaults.set(newValue, forKey: "notifiedBPTVersion") }
     }
 
-    public var notifiedAppVersion: String? {
-        get { defaults.string(forKey: "notifiedAppVersion") }
-        nonmutating set { defaults.set(newValue, forKey: "notifiedAppVersion") }
-    }
-
     /// The newest Basic PAYE Tools version that PAYE Launcher started on this data.
     public var highestBPTVersion: String? {
         get { defaults.string(forKey: "highestBPTVersion") }

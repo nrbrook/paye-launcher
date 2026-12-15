@@ -4,10 +4,14 @@ Versions are release dates (UTC).
 
 ## Next release
 
-- New: PAYE Launcher tells you when a newer Basic PAYE Tools is on GOV.UK, or
-  a newer PAYE Launcher is on GitHub. It checks about once a day and tells you
-  once for each version. **Check for Updates…** checks now, and **Check for
-  Updates Automatically** turns the daily check off.
+- New: PAYE Launcher tells you when a newer Basic PAYE Tools is on GOV.UK. It
+  checks about once a day and tells you once for each version. **Check for
+  Basic PAYE Tools Updates…** checks now.
+- New: PAYE Launcher updates itself with [Sparkle](https://sparkle-project.org).
+  It asks before it installs a new version, and it checks the signature of the
+  download. **Check for PAYE Launcher Updates…** checks now. **Check for
+  Updates Automatically** turns the daily checks off. Install this version
+  from the DMG once; the versions before it cannot update themselves.
 - New: PAYE Launcher remembers the newest Basic PAYE Tools version that opened
   your data, and warns you before it opens the data with an older copy.
 - New: when a newer Basic PAYE Tools starts for the first time, PAYE Launcher

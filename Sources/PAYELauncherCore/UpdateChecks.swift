@@ -26,53 +26,31 @@ public enum DataVersionCheck: Equatable, Sendable {
     }
 }
 
-/// The result of a check for newer versions.
+/// The result of a check for a newer version of Basic PAYE Tools.
+/// PAYE Launcher updates itself with Sparkle, so the app is not part of this check.
 public struct UpdateReport: Equatable, Sendable {
     public var newBPTVersion: String?
-    public var newAppVersion: String?
-    public var appReleaseURL: URL?
-    /// True when GOV.UK or GitHub did not answer, so the result may be missing something.
+    /// True when GOV.UK did not answer, so the result may be missing something.
     public var incomplete: Bool
 
-    public init(newBPTVersion: String? = nil, newAppVersion: String? = nil, appReleaseURL: URL? = nil, incomplete: Bool = false) {
+    public init(newBPTVersion: String? = nil, incomplete: Bool = false) {
         self.newBPTVersion = newBPTVersion
-        self.newAppVersion = newAppVersion
-        self.appReleaseURL = appReleaseURL
         self.incomplete = incomplete
     }
 
-    public var isEmpty: Bool { newBPTVersion == nil && newAppVersion == nil }
+    public var isEmpty: Bool { newBPTVersion == nil }
 }
 
 public enum UpdateCheck {
-    public static let latestReleaseAPI = URL(string: "https://api.github.com/repos/nrbrook/paye-launcher/releases/latest")!
-    public static let releasesPage = URL(string: "https://github.com/nrbrook/paye-launcher/releases/latest")!
-
     /// The version of Basic PAYE Tools that the GOV.UK page offers, if it is newer than `installed`.
     public static func newerBPT(installed: String?, page html: String) -> String? {
         guard let latest = BPTDownload.latestVersion(fromPage: html) else { return nil }
         guard let installed else { return latest }
         return BPTInstallation.compareVersions(latest, installed) == .orderedDescending ? latest : nil
     }
-
-    /// The tag and page of the newest release, from the GitHub API answer.
-    public static func latestAppRelease(fromJSON data: Data) -> (version: String, url: URL)? {
-        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let tag = object["tag_name"] as? String else { return nil }
-        let version = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
-        guard version.first?.isNumber == true else { return nil }
-        let page = (object["html_url"] as? String).flatMap(URL.init(string:)) ?? releasesPage
-        return (version, page)
-    }
-
-    /// True when `latest` is newer than `current`. A development build (no number) is never out of date.
-    public static func isNewerApp(current: String, latest: String) -> Bool {
-        guard current.first?.isNumber == true else { return false }
-        return BPTInstallation.compareVersions(latest, current) == .orderedDescending
-    }
 }
 
-/// Asks GOV.UK and GitHub for newer versions. Blocks, so call it from a background queue.
+/// Asks GOV.UK for a newer Basic PAYE Tools. Blocks, so call it from a background queue.
 public struct UpdateChecker: Sendable {
     public var fetch: @Sendable (URL) -> Data?
     public var log: @Sendable (String) -> Void
@@ -85,7 +63,7 @@ public struct UpdateChecker: Sendable {
         self.log = log
     }
 
-    public func check(installedBPT: String?, appVersion: String) -> UpdateReport {
+    public func check(installedBPT: String?) -> UpdateReport {
         var report = UpdateReport()
         if let data = fetch(BPTDownload.pageURL), let html = String(data: data, encoding: .utf8) {
             report.newBPTVersion = UpdateCheck.newerBPT(installed: installedBPT, page: html)
@@ -93,16 +71,7 @@ public struct UpdateChecker: Sendable {
             report.incomplete = true
             log("Update check: GOV.UK did not answer")
         }
-        if let data = fetch(UpdateCheck.latestReleaseAPI), let release = UpdateCheck.latestAppRelease(fromJSON: data) {
-            if UpdateCheck.isNewerApp(current: appVersion, latest: release.version) {
-                report.newAppVersion = release.version
-                report.appReleaseURL = release.url
-            }
-        } else {
-            report.incomplete = true
-            log("Update check: GitHub did not answer")
-        }
-        log("Update check: Basic PAYE Tools \(report.newBPTVersion ?? "current"), PAYE Launcher \(report.newAppVersion ?? "current")")
+        log("Update check: Basic PAYE Tools \(report.newBPTVersion ?? "current")")
         return report
     }
 }
@@ -117,7 +86,7 @@ public enum HTTPFetch {
         defer { session.finishTasksAndInvalidate() }
         var request = URLRequest(url: url)
         request.setValue("PAYE-Launcher", forHTTPHeaderField: "User-Agent")
-        request.setValue("application/json, text/html", forHTTPHeaderField: "Accept")
+        request.setValue("text/html", forHTTPHeaderField: "Accept")
         let box = DataBox()
         let done = DispatchSemaphore(value: 0)
         session.dataTask(with: request) { data, response, error in
