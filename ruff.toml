@@ -10,6 +10,7 @@ select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "BLE"]
 "runtime/tests/irmark_probe.py" = ["UP", "F821", "E501"]
 "runtime/tests/validation_probe.py" = ["UP", "F821"]
 "runtime/tests/compare_modules.py" = ["UP"]
+"runtime/tests/compare_payloads.py" = ["UP"]
 "runtime/ft__config__.py" = ["E402", "I"]
 "runtime/patches/patch_setup_openssl3.py" = ["UP"]
 

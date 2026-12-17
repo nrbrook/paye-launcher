@@ -8,6 +8,10 @@
 #   RUNTIME_DIR  default: ~/Library/Caches/PAYELauncher/runtime-build/runtime
 #   BPT_APP      default: /Applications/Basic PAYE Tools.app
 #   RUNTIME_ARCH arm64 or x86_64: test that half of a universal runtime (x86_64 runs in Rosetta)
+#   ENGINE       paye-launcher (default): RUNTIME_DIR is PAYE Launcher's runtime, which loads the installed Mac app's code.
+#                linux-payload: RUNTIME_DIR is PayrollRTI's LinuxBuildRuntime, which runs HMRC's Linux build;
+#                LINUX_PAYLOAD is the extracted build's rti.app/Contents/MacOS folder (it holds rti.linux).
+#   NETPAY_YEARS tax years for the net pay estimator check (default "2025 2026"; "" skips it)
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -15,7 +19,17 @@ RUNTIME="${1:-$HOME/Library/Caches/PAYELauncher/runtime-build/runtime}"
 BPT_APP="${BPT_APP:-/Applications/Basic PAYE Tools.app}"
 RTI_APP="$BPT_APP/Contents/Helpers/rti.app"
 [ -x "$RTI_APP/Contents/MacOS/rti" ] || { echo "Basic PAYE Tools not found at $BPT_APP" >&2; exit 2; }
-[ -x "$RUNTIME/python/bin/python2.7" ] || { echo "Native runtime not found at $RUNTIME" >&2; exit 2; }
+ENGINE="${ENGINE:-paye-launcher}"
+case "$ENGINE" in
+  paye-launcher)
+    NATIVE_PYTHON="$RUNTIME/python/bin/python2.7" ;;
+  linux-payload)
+    NATIVE_PYTHON="$RUNTIME/bin/python2.7"
+    LINUX_PAYLOAD="${LINUX_PAYLOAD:?set LINUX_PAYLOAD to the extracted Linux build (the folder with rti.linux)}"
+    [ -f "$LINUX_PAYLOAD/rti.linux" ] || { echo "No rti.linux in $LINUX_PAYLOAD" >&2; exit 2; } ;;
+  *) echo "ENGINE must be paye-launcher or linux-payload" >&2; exit 2 ;;
+esac
+[ -x "$NATIVE_PYTHON" ] || { echo "Native runtime not found at $RUNTIME" >&2; exit 2; }
 
 TMP="$(cd "$(mktemp -d)" && pwd -P)"
 NATIVE_HOME="$TMP/native-home"
@@ -41,7 +55,13 @@ trap stop_servers EXIT
 ARCH_PREFIX=()
 if [ -n "${RUNTIME_ARCH:-}" ]; then ARCH_PREFIX=(arch "-$RUNTIME_ARCH"); fi
 native_rti() {
-  HOME="$NATIVE_HOME" BPT_RTI_APP="$RTI_APP" ${ARCH_PREFIX[@]+"${ARCH_PREFIX[@]}"} "$RUNTIME/python/bin/python2.7" -S -E -B -u "$RUNTIME/bpt_native_boot.py" "$@"
+  if [ "$ENGINE" = linux-payload ]; then
+    # The same command and environment as PayrollRTI's BPTInstallation.command(_:) for the Linux engine.
+    (cd "$LINUX_PAYLOAD" && HOME="$NATIVE_HOME" BPT_REHOST_PAYLOAD="$LINUX_PAYLOAD" PYTHONHOME="$RUNTIME" PYTHONNOUSERSITE=1 \
+      PYTHONUNBUFFERED=1 ${ARCH_PREFIX[@]+"${ARCH_PREFIX[@]}"} "$NATIVE_PYTHON" -S -B "$RUNTIME/rti" "$@")
+  else
+    HOME="$NATIVE_HOME" BPT_RTI_APP="$RTI_APP" ${ARCH_PREFIX[@]+"${ARCH_PREFIX[@]}"} "$NATIVE_PYTHON" -S -E -B -u "$RUNTIME/bpt_native_boot.py" "$@"
+  fi
 }
 hmrc_rti() {
   (cd "$RTI_APP/Contents/MacOS" && HOME="$HMRC_HOME" PYTHONUNBUFFERED=1 ./rti "$@")
@@ -64,7 +84,12 @@ check() {  # name, then the command
 }
 
 echo "Basic PAYE Tools: $(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$BPT_APP/Contents/Info.plist")"
-echo "Runtime: $(head -2 "$RUNTIME/BUILD-INFO.txt" 2>/dev/null | tail -1), testing: ${RUNTIME_ARCH:-$(uname -m)}"
+if [ "$ENGINE" = linux-payload ]; then
+  echo "Engine: HMRC's Linux build at $LINUX_PAYLOAD"
+  echo "Runtime: $(tr '\n' ';' < "$RUNTIME/VERSION" 2>/dev/null), testing: ${RUNTIME_ARCH:-$(uname -m)}"
+else
+  echo "Runtime: $(head -2 "$RUNTIME/BUILD-INFO.txt" 2>/dev/null | tail -1), testing: ${RUNTIME_ARCH:-$(uname -m)}"
+fi
 echo "Work folder: $TMP"
 
 n=0; native_rti startdb > "$OUT/native-startdb.log" 2>&1 || n=$?
@@ -72,9 +97,28 @@ h=0; hmrc_rti startdb > "$OUT/hmrc-startdb.log" 2>&1 || h=$?
 check "startdb exit codes (native $n, HMRC $h)" test "$n" = 0 -a "$h" = 0
 sqlite3 "$NATIVE_HOME/HMRC/payetools-rti/sqlite3.db" .dump > "$OUT/native.sql"
 sqlite3 "$HMRC_HOME/HMRC/payetools-rti/sqlite3.db" .dump > "$OUT/hmrc.sql"
-check "blank database content" cmp -s "$OUT/native.sql" "$OUT/hmrc.sql"
-check "Python modules of the native packages are HMRC's" ${ARCH_PREFIX[@]+"${ARCH_PREFIX[@]}"} "$RUNTIME/python/bin/python2.7" -S -E -B \
-  "$HERE/compare_modules.py" "$RUNTIME/python/lib/python2.7/bpt-native" "$RTI_APP/Contents/Resources/lib/python2.7"
+if [ "$ENGINE" = linux-payload ]; then
+  # startdb copies the blank database that HMRC puts in each build. HMRC made the Mac and Linux ones separately:
+  # the times of the migrations differ, and so does the letter case of column types in some CREATE TABLE lines.
+  # shellcheck disable=SC2329 # called through check()
+  cross_build_sql() {
+    sed -E "/^INSERT INTO south_migrationhistory /s/'[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9:.]+'\);$/'TIME');/" "$1" |
+      awk '/^CREATE TABLE/ { print tolower($0); next } { print }'
+  }
+  # shellcheck disable=SC2329 # called through check()
+  same_blank_database() { cmp -s <(cross_build_sql "$OUT/native.sql") <(cross_build_sql "$OUT/hmrc.sql"); }
+  check "blank database content (without migration times and the letter case of CREATE TABLE)" same_blank_database
+else
+  check "blank database content" cmp -s "$OUT/native.sql" "$OUT/hmrc.sql"
+fi
+if [ "$ENGINE" = linux-payload ]; then
+  # This engine loads all Python from HMRC's Linux zip, so compare that with the Mac app's code.
+  check "Python modules of the Linux build are the Mac build's" "$NATIVE_PYTHON" -S -E -B \
+    "$HERE/compare_payloads.py" "$LINUX_PAYLOAD/rti.linux" "$RTI_APP/Contents/Resources/lib/python2.7"
+else
+  check "Python modules of the native packages are HMRC's" ${ARCH_PREFIX[@]+"${ARCH_PREFIX[@]}"} "$NATIVE_PYTHON" -S -E -B \
+    "$HERE/compare_modules.py" "$RUNTIME/python/lib/python2.7/bpt-native" "$RTI_APP/Contents/Resources/lib/python2.7"
+fi
 
 NATIVE_PORT="$(free_port)"
 HMRC_PORT="$(free_port)"
@@ -90,13 +134,24 @@ echo "HMRC server answered after $((SECONDS - start)) s"
 
 check "pages and static files" python3 -I "$HERE/compare_crawl.py" --native-port "$NATIVE_PORT" --hmrc-port "$HMRC_PORT" \
   --native-home "$NATIVE_HOME" --hmrc-home "$HMRC_HOME" --out "$OUT/crawl"
-for year in 2025 2026; do
+for year in ${NETPAY_YEARS-2025 2026}; do
   check "net pay estimator $year" python3 -I "$HERE/compare_netpay.py" --native-port "$NATIVE_PORT" --hmrc-port "$HMRC_PORT" --year "$year"
 done
 
 echo "execfile('$HERE/irmark_probe.py')" | native_rti shell 2>&1 | grep -E '^(>>> )?(IRMARK|MISC)' | sed 's/^>>> //' > "$OUT/native-irmark.txt"
 echo "execfile('$HERE/irmark_probe.py')" | hmrc_rti shell 2>&1 | grep -E '^(>>> )?(IRMARK|MISC)' | sed 's/^>>> //' > "$OUT/hmrc-irmark.txt"
-check "IRmark output" cmp -s "$OUT/native-irmark.txt" "$OUT/hmrc-irmark.txt"
+if [ "$ENGINE" = linux-payload ]; then
+  # The last MISC value is sys.maxunicode. HMRC's Linux Python has 4-byte Unicode strings and its Mac Python
+  # 2-byte ones, and the runtime for the Linux build follows the Linux build.
+  # shellcheck disable=SC2329 # called through check()
+  same_irmark_output() {
+    cmp -s <(sed -E '/^MISC /s/ [0-9]+$//' "$OUT/native-irmark.txt") <(sed -E '/^MISC /s/ [0-9]+$//' "$OUT/hmrc-irmark.txt")
+  }
+  check "IRmark output (without sys.maxunicode)" same_irmark_output
+  check "sys.maxunicode is that of HMRC's Linux build" test "$(awk '/^MISC / { print $NF }' "$OUT/native-irmark.txt")" = 1114111
+else
+  check "IRmark output" cmp -s "$OUT/native-irmark.txt" "$OUT/hmrc-irmark.txt"
+fi
 count="$(awk '/^IRMARK_COUNT/ {print $2}' "$OUT/native-irmark.txt")"
 check "IRmarks made (${count:-0} of 48; EYU is not accepted by HMRC any more)" test "${count:-0}" -ge 36
 
